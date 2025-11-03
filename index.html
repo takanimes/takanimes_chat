@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Takanimes | Atendimento</title>
+    <!-- Carrega o Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Carrega a biblioteca de ícones Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <style>
+        /* Estilização da barra de rolagem */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #18181b; /* bg-zinc-900 */
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #6366f1; /* bg-indigo-500 */
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #4f46e5; /* bg-indigo-600 */
+        }
+        /* Classe para animação de fade-in */
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Novo estilo para o body (fundo) */
+        body.chat-background {
+            background-image: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.6)), url('https://images.unsplash.com/photo-1570380436859-0f3315a45228?q=80&w=2070&auto=format&fit=crop');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+        }
+    </style>
+</head>
+<body class="bg-black text-gray-100 font-sans flex items-center justify-center min-h-screen p-4 chat-background">
+
+    <div class="w-full max-w-lg bg-zinc-900/90 rounded-2xl shadow-2xl overflow-hidden flex flex-col backdrop-blur-sm border border-zinc-700/50" style="height: 90vh; max-height: 700px;">
+        
+        <!-- Cabeçalho do Chat (CORRIGIDO) -->
+        <header class="bg-zinc-950/90 p-4 flex items-center gap-3 border-b border-zinc-800 backdrop-blur-sm">
+            <!-- Avatar/Logo no Cabeçalho -->
+            <img src="logo_takanimes.png" alt="Logo Takanimes" class="w-10 h-10 rounded-full object-cover border-2 border-indigo-500/50">
+            <div>
+                <h2 class="text-lg font-bold text-white">Takanimes 🍥</h2>
+                <p class="text-sm text-green-400 flex items-center gap-1">
+                    <span class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></span>
+                    Online
+                </p>
+            </div>
+        </header>
+
+        <!-- Área de Mensagens -->
+        <main id="chat-messages" class="flex-1 p-4 overflow-y-auto space-y-4">
+            <!-- As mensagens do chat serão inseridas aqui via JS -->
+        </main>
+
+        <!-- Área de Input (Botões e Texto) -->
+        <footer id="chat-input-area" class="p-4 bg-zinc-950/90 border-t border-zinc-800 min-h-[80px] backdrop-blur-sm">
+            <!-- Os inputs do usuário (botões ou caixa de texto) serão inseridos aqui -->
+        </footer>
+    </div>
+
+    <!-- Modal de Pagamento (Pop-up) -->
+    <div id="payment-modal" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center p-4 hidden fade-in">
+        <div class="bg-zinc-900 rounded-lg shadow-xl p-6 w-full max-w-md text-center border border-zinc-800">
+            <i class="ph ph-credit-card text-indigo-400 text-6xl"></i>
+            <h2 class="text-2xl font-bold text-white mt-4">Portal de Pagamento</h2>
+            <p class="text-gray-300 mt-2">Você será redirecionado para nosso portal de pagamento seguro (Hotmart).</p>
+            <a id="hotmart-link" href="#" target="_blank" class="block w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-4 rounded-lg mt-6 text-lg transition duration-300 transform hover:scale-105">
+                Ir para Pagamento Seguro
+            </a>
+            <button onclick="closeModal()" class="text-gray-400 hover:text-white mt-4">
+                Fechar
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ----- CONFIGURAÇÃO PRINCIPAL -----
+        // Insira seu link de pagamento da Hotmart aqui
+        const SEU_LINK_HOTMART = "https://pay.hotmart.com/H102126157J";
+
+        // (Opcional) Edite os textos para o fluxo de "Não"
+        const PRECO_PRODUTO = "R$ 30,00"; // Ex: "R$ 97,00" (Usado se o usuário perguntar o valor)
+        const DESCRI_PRODUTO = "nossa comunidade exclusiva de fãs e criadores"; // (Usado se o usuário perguntar o que é)
+        // ------------------------------------
+
+        // Referências aos elementos do DOM
+        const chatMessages = document.getElementById('chat-messages');
+        const inputArea = document.getElementById('chat-input-area');
+        const modal = document.getElementById('payment-modal');
+        document.getElementById('hotmart-link').href = SEU_LINK_HOTMART;
+
+        // Armazenamento de dados do usuário
+        const userData = {
+            name: ""
+        };
+
+        // Controla o estado/passo atual da conversa
+        let currentStep = "START";
+
+        // Função para adicionar mensagens à tela
+        function addMessage(sender, text, options = []) {
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('flex', 'fade-in');
+
+            let messageBubble;
+            if (sender === 'bot') {
+                messageElement.classList.add('justify-start');
+                messageBubble = `
+                    <div class="flex items-start gap-2 max-w-[80%]">
+                        <img src="logo_takanimes.png" alt="Avatar Bot" class="w-8 h-8 rounded-full mt-1 object-cover">
+                        <div class="bg-zinc-700 text-white p-3 rounded-lg rounded-tl-none">
+                            ${text}
+                        </div>
+                    </div>
+                `;
+            } else { // sender === 'user'
+                messageElement.classList.add('justify-end');
+                messageBubble = `
+                    <div class="bg-indigo-600 text-white p-3 rounded-lg rounded-tr-none max-w-[80%]">
+                        ${text}
+                    </div>
+                `;
+            }
+            
+            messageElement.innerHTML = messageBubble;
+            chatMessages.appendChild(messageElement);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+
+            inputArea.innerHTML = '';
+            
+            if (sender === 'user' || (sender === 'bot' && options.length === 0)) {
+                showTypingIndicator();
+            } else {
+                setTimeout(() => showOptions(options), 500);
+            }
+        }
+
+        // Mostra o indicador "Digitando..."
+        function showTypingIndicator() {
+            inputArea.innerHTML = `
+                <div class="flex items-center justify-center gap-2 p-3">
+                    <span class="text-sm text-gray-500">Takanimes está digitando...</span>
+                    <div class="w-2 h-2 bg-gray-600 rounded-full animate-bounce" style="animation-delay: 0.1s;"></div>
+                    <div class="w-2 h-2 bg-gray-600 rounded-full animate-bounce" style="animation-delay: 0.2s;"></div>
+                    <div class="w-2 h-2 bg-gray-600 rounded-full animate-bounce" style="animation-delay: 0.3s;"></div>
+                </div>
+            `;
+            setTimeout(handleNextStep, 1500);
+        }
+
+        // Mostra botões de opção
+        function showOptions(options) {
+            inputArea.innerHTML = '';
+            const optionsWrapper = document.createElement('div');
+            optionsWrapper.classList.add('flex', 'flex-wrap', 'justify-end', 'gap-2', 'fade-in');
+            
+            options.forEach(option => {
+                const button = document.createElement('button');
+                button.classList.add('bg-indigo-600', 'hover:bg-indigo-700', 'text-white', 'font-bold', 'py-2', 'px-4', 'rounded-full', 'transition', 'duration-300');
+                button.innerText = option.text;
+                button.onclick = () => {
+                    currentStep = option.nextStep;
+                    addMessage('user', option.text);
+                };
+                optionsWrapper.appendChild(button);
+            });
+            inputArea.appendChild(optionsWrapper);
+        }
+
+        // Mostra a caixa de input de texto (para o nome)
+        function showTextInput(placeholder, nextStep) {
+            inputArea.innerHTML = `
+                <form id="text-form" class="flex gap-2 fade-in">
+                    <input type="text" id="text-input" placeholder="${placeholder}" class="flex-1 bg-zinc-800 text-white rounded-full py-2 px-4 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white p-2 rounded-full">
+                        <i class="ph ph-paper-plane-tilt text-xl"></i>
+                    </button>
+                </form>
+            `;
+
+            document.getElementById('text-form').onsubmit = (e) => {
+                e.preventDefault();
+                const input = document.getElementById('text-input').value;
+                if (input.trim() === "") return;
+
+                if (currentStep === "ASK_NAME") {
+                    userData.name = input.trim();
+                }
+                
+                currentStep = nextStep;
+                addMessage('user', input);
+            };
+        }
+
+        // Controla a lógica e o fluxo da conversa
+        function handleNextStep() {
+            switch (currentStep) {
+                // Mensagem 1: Perguntar o nome
+                case "START":
+                    addMessage('bot', "Eae, poderia nos dizer qual seu nome para melhor te atendermos?");
+                    currentStep = "ASK_NAME"; // Aguarda input
+                    setTimeout(() => showTextInput("Digite seu nome...", "PROCESS_NAME"), 500);
+                    break;
+
+                // Mensagem 3: Instruções (AGORA VEM ANTES DA PERGUNTA)
+                case "PROCESS_NAME":
+                    addMessage('bot', `Olá, <strong>${userData.name}</strong>! Pra fazer sua inscrição, basta fazer o pagamento depois da pergunta de interesse.
+                     <br><br>Quando efetuar o pagamento, basta me enviar um print do comprovante e eu confiro aqui e te envio os links dos grupos.
+                     <br><br>Se não quiser pagar pelo link ou estiver com dificuldades, posso gerar uma chave pix pra você no Direct, basta mandar "chave pix" e te mando.`);
+                    currentStep = "ASK_INTEREST_NOW"; // Novo passo para perguntar o interesse
+                    break;
+
+                // Mensagem 4: Pergunta de Interesse (AGORA VEM DEPOIS DAS INSTRUÇÕES)
+                case "ASK_INTEREST_NOW":
+                    addMessage('bot', `Tens interesse?`, [
+                        { text: "Sim", nextStep: "FLOW_YES" },
+                        { text: "Não", nextStep: "FLOW_NO" }
+                    ]);
+                    break;
+
+                // Fluxo "Sim": Vai direto para o botão de pagamento
+                case "FLOW_YES":
+                    // As instruções já foram dadas, então vamos direto para o botão
+                    currentStep = "SHOW_PAYMENT_BUTTON";
+                    handleNextStep(); // Pula direto para o próximo passo sem add mensagem
+                    break;
+
+                // Mensagem 5: Pop-up de Pagamento
+                case "SHOW_PAYMENT_BUTTON":
+                    addMessage('bot', `Clique no botão abaixo para abrir o link de pagamento seguro:`, [
+                        { text: "Abrir Link de Pagamento", nextStep: "SHOW_PAYMENT_MODAL" }
+                    ]);
+                    break;
+
+                case "SHOW_PAYMENT_MODAL":
+                    openModal();
+                    addMessage('bot', `Estou aguardando... Assim que pagar, é só me enviar o print do comprovante aqui mesmo.`);
+                    currentStep = "WAITING_FOR_PRINT"; // Estado final, aguardando print
+                    break;
+
+                // ADICIONADO: Estado final de aguardo (Fluxo Sim) com botão de reiniciar
+                case "WAITING_FOR_PRINT":
+                    inputArea.innerHTML = `
+                        <div class="text-center fade-in">
+                            <p class="text-sm text-gray-400 mb-4">Aguardando seu comprovante...</p>
+                            <button onclick="restartChat()" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-full transition duration-300">
+                                Reiniciar Chat
+                            </button>
+                        </div>
+                    `;
+                    break;
+
+                // Fluxo "Não" (Ajuda solicitada)
+                case "FLOW_NO":
+                    addMessage('bot', `Tranquilo, <strong>${userData.name}</strong>. O que te deixou em dúvida?`, [
+                        { text: "O que é exatamente?", nextStep: "OBJECTION_WHAT" },
+                        { text: "Qual o valor?", nextStep: "OBJECTION_VALUE" },
+                        { text: "Vou deixar pra depois.", nextStep: "OBJECTION_THINK" }
+                    ]);
+                    break;
+
+                case "OBJECTION_WHAT":
+                    addMessage('bot', `É ${DESCRI_PRODUTO}. O foco é te ajudar a [Principal Benefício/Transformação].`);
+                    currentStep = "ASK_AGAIN";
+                    break;
+
+                case "OBJECTION_VALUE":
+                    addMessage('bot', `O valor da inscrição é <strong>${PRECO_PRODUTO}</strong>. Você pode pagar por Pix ou Cartão no link de pagamento.`);
+                    currentStep = "ASK_AGAIN";
+                    break;
+                
+                case "ASK_AGAIN":
+                    addMessage('bot', "Consegui esclarecer sua dúvida?", [
+                        { text: "Sim, quero me inscrever", nextStep: "FLOW_YES" },
+                        { text: "Vou pensar mais.", nextStep: "OBJECTION_THINK" }
+                    ]);
+                    break;
+
+                case "OBJECTION_THINK":
+                    addMessage('bot', "Sem problemas! Fica à vontade. Salve este chat, qualquer coisa estou aqui.");
+                    currentStep = "FINISHED"; // Trava a conversa
+                    break;
+                
+                // ADICIONADO: Estado final de desistência (Fluxo Não) com botão de reiniciar
+                case "FINISHED":
+                    inputArea.innerHTML = `
+                        <div class="flex justify-center fade-in">
+                            <button onclick="restartChat()" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-full transition duration-300">
+                                Reiniciar Chat
+                            </button>
+                        </div>
+                    `;
+                    break;
+            }
+        }
+
+        // Funções do Modal
+        function openModal() {
+            modal.classList.remove('hidden');
+        }
+        function closeModal() {
+            modal.classList.add('hidden');
+        }
+
+        // NOVA FUNÇÃO: Reiniciar o chat
+        function restartChat() {
+            window.location.reload();
+        }
+
+        // Inicia o chat assim que a página carrega
+        window.onload = () => {
+            handleNextStep(); // Inicia o fluxo com "START"
+        };
+
+    </script>
+</body>
+</html>
